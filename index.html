@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Studio JIKI — chaotische projectcollage met een carrousel.">
+  <title>Studio JIKI</title>
+  <style>
+    :root {
+      --white: #ffffff;
+      --ink: #111111;
+      --muted: #777777;
+      --line: #e7e7e7;
+      --soft: #f5f5f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--white);
+      color: var(--ink);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    button { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    a { color: inherit; text-decoration: none; }
+    img { display: block; max-width: 100%; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .site-header {
+      position: fixed;
+      z-index: 100;
+      top: 0;
+      left: 0;
+      right: 0;
+      min-height: 78px;
+      padding: 0 30px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .94);
+    }
+    .brand { display: inline-flex; align-items: center; gap: 12px; }
+    .brand img { width: 46px; height: 46px; object-fit: contain; mix-blend-mode: multiply; }
+    .brand span {
+      font-family: "Courier New", monospace;
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    /* Oneindig scrollen: de hoogte wordt tijdens het scrollen verlengd. */
+    .collage { position: relative; height: 400vh; background: var(--white); }
+    .collage-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      min-height: 560px;
+      overflow: hidden;
+      background: var(--white);
+    }
+    .collage-items { position: absolute; inset: 0; }
+    .collage-item {
+      position: absolute;
+      width: clamp(110px, var(--w), 32vw);
+      height: clamp(140px, var(--h), 42vh);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      transform-origin: center;
+      will-change: left, top, transform, opacity;
+    }
+    .collage-item img { width: 100%; height: 100%; object-fit: cover; }
+    .collage-caption {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      max-width: 240px;
+      font-family: "Courier New", monospace;
+      font-size: 9px;
+      letter-spacing: .03em;
+      line-height: 1.4;
+      text-align: left;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+    .collage-item:hover .collage-caption,
+    .collage-item:focus-visible .collage-caption { opacity: 1; }
+
+    .project-dialog {
+      width: min(1200px, calc(100% - 32px));
+      max-width: 1200px;
+      max-height: calc(100% - 32px);
+      margin: auto;
+      padding: 0;
+      border: 0;
+      background: var(--white);
+      color: var(--ink);
+    }
+    .project-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+    .dialog-shell { max-height: calc(100vh - 32px); padding: 24px; overflow: auto; }
+    .dialog-bar {
+      padding-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--line);
+      font-family: "Courier New", monospace;
+      font-size: 10px;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .close-button, .carousel-controls button {
+      padding: 6px 0;
+      border: 0;
+      border-bottom: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: "Courier New", monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .close-button { border-bottom: 0; }
+    .slide {
+      padding: 26px 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);
+      gap: 35px;
+      align-items: center;
+    }
+    .slide-image { height: min(58vh, 620px); min-height: 280px; overflow: hidden; background: var(--soft); }
+    .slide-image img { width: 100%; height: 100%; object-fit: cover; }
+    .slide-copy .label { margin: 0 0 16px; color: var(--muted); }
+    .slide-copy h2 {
+      margin: 0 0 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(36px, 4vw, 62px);
+      font-weight: 400;
+      letter-spacing: -.05em;
+      line-height: 1;
+    }
+    .slide-copy > p:last-child { max-width: 400px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .label {
+      font-family: "Courier New", monospace;
+      font-size: 10px;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+    .carousel-controls {
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-top: 1px solid var(--ink);
+    }
+    .carousel-controls button:disabled { opacity: .25; cursor: default; }
+    .slide-count { color: var(--muted); font-family: "Courier New", monospace; font-size: 10px; }
+
+    @media (max-width: 650px) {
+      .site-header { min-height: 68px; padding: 0 16px; }
+      .brand img { width: 39px; height: 39px; }
+      .collage-sticky { min-height: 500px; }
+      .collage-caption { max-width: 150px; font-size: 8px; }
+      .project-dialog { width: calc(100% - 20px); max-height: calc(100% - 20px); }
+      .dialog-shell { max-height: calc(100vh - 20px); padding: 18px; }
+      .slide { grid-template-columns: 1fr; gap: 22px; padding: 20px 0; }
+      .slide-image { height: 40vh; min-height: 230px; }
+      .slide-copy h2 { font-size: 40px; }
+      .carousel-controls { gap: 12px; }
+      .carousel-controls button { font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .collage-item { will-change: auto; }
+      .collage-caption { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Studio JIKI">
+      <img src="images/IMG_0589.PNG" alt="Logo Studio JIKI">
+      <span>Studio JIKI</span>
+    </a>
+  </header>
+
+  <main id="top">
+    <section class="collage" id="collage" aria-label="Chaotische projectcollage">
+      <div class="collage-sticky">
+        <h1 class="sr-only">Studio JIKI</h1>
+        <div class="collage-items" id="collage-items"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="project-dialog" id="project-dialog" aria-labelledby="slide-title">
+    <div class="dialog-shell">
+      <div class="dialog-bar">
+        <span id="dialog-label">Project</span>
+        <button class="close-button" id="close-dialog" type="button" aria-label="Sluiten">Sluiten ×</button>
+      </div>
+      <div class="slide">
+        <div class="slide-image"><img id="slide-image" src="" alt=""></div>
+        <div class="slide-copy">
+          <p class="label" id="slide-kicker"></p>
+          <h2 id="slide-title"></h2>
+          <p id="slide-text"></p>
+        </div>
+      </div>
+      <div class="carousel-controls" aria-label="Carrousel">
+        <button id="previous-slide" type="button">← Vorige</button>
+        <span class="slide-count" id="slide-count"></span>
+        <button id="next-slide" type="button">Volgende →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // Projecten aanpassen: vervang de beelden en teksten in deze lijst.
+    const projects = [
+      {
+        title: 'Erfgoed in laagjes',
+        category: 'Kunstgeschiedenis × 3D',
+        image: 'images/kunstgeschiedenis.svg',
+        alt: 'Project Erfgoed in laagjes',
+        slides: [
+          { image: 'images/kunstgeschiedenis.svg', kicker: '01 / Beeld', title: 'Uitgangspunt', text: 'Een kunsthistorisch fragment als vertrekpunt.' },
+          { image: 'images/3d-fabricatie.svg', kicker: '02 / Vorm', title: 'Van beeld naar object', text: 'Digitale simulatie en fabricatie maken het werk tastbaar.' }
+        ]
+      },
+      {
+        title: 'Huid als patroon',
+        category: 'Textiel × 3D',
+        image: 'images/textiel.svg',
+        alt: 'Project Huid als patroon',
+        slides: [
+          { image: 'images/textiel.svg', kicker: '01 / Materiaal', title: 'Een tweede huid', text: 'Textiel en digitale vormen onderzoek naar passvorm.' },
+          { image: 'images/3d-fabricatie.svg', kicker: '02 / Simulatie', title: 'Patroon wordt vorm', text: 'Een digitaal model vertaalt het patroon naar een nieuwe schaal.' }
+        ]
+      },
+      {
+        title: 'Een leesmaatje van garen',
+        category: 'Lezen × Textiel',
+        image: 'images/lezen.svg',
+        alt: 'Project Een leesmaatje van garen',
+        slides: [
+          { image: 'images/lezen.svg', kicker: '01 / Verhaal', title: 'Een boek als basis', text: 'Een verhaal geeft richting aan een handenarbeidsobject.' },
+          { image: 'images/textiel.svg', kicker: '02 / Handwerk', title: 'Garen wordt beeld', text: 'Breien of haken maakt van het verhaal iets tastbaars.' }
+        ]
+      },
+      {
+        title: 'Vorm & verhaal',
+        category: '3D × Lezen',
+        image: 'images/3d-fabricatie.svg',
+        alt: 'Project Vorm en verhaal',
+        slides: [
+          { image: 'images/3d-fabricatie.svg', kicker: '01 / Onderzoek', title: 'Een idee wordt model', text: 'Een leesidee vertaalt zich naar een digitaal prototype.' },
+          { image: 'images/lezen.svg', kicker: '02 / Verdieping', title: 'Tekst geeft context', text: 'De teksten bij het object leggen het proces uit.' }
+        ]
+      },
+      {
+        title: 'Tweede huid',
+        category: 'Textiel × Kunst',
+        image: 'images/tweede-huid.svg',
+        alt: 'Project Tweede huid',
+        slides: [
+          { image: 'images/tweede-huid.svg', kicker: '01 / Beeld', title: 'Een motief verhuist', text: 'Een bestaand beeld krijgt een nieuw textieloppervlak.' },
+          { image: 'images/textiel.svg', kicker: '02 / Materiaal', title: 'Van motief naar stof', text: 'Patroon, kleur en handwerk bepalen de vorm.' }
+        ]
+      },
+      {
+        title: 'Open atelier',
+        category: 'Alle passies',
+        image: 'images/open-atelier.svg',
+        alt: 'Project Open atelier',
+        slides: [
+          { image: 'images/open-atelier.svg', kicker: '01 / Proces', title: 'Alles mag samen', text: 'Beeld, technologie en materiaal komen samen in het atelier.' },
+          { image: 'images/kunstgeschiedenis.svg', kicker: '02 / Resultaat', title: 'Een nieuw verband', text: 'Het resultaat blijft een experiment en een nieuwe blik.' }
+        ]
+      },
+      {
+        title: 'Stof & signaal',
+        category: 'Textiel × 3D',
+        image: 'images/stof-signaal.svg',
+        alt: 'Project Stof en signaal',
+        slides: [
+          { image: 'images/stof-signaal.svg', kicker: '01 / Materiaal', title: 'Stof als signaal', text: 'Textiel krijgt een digitale tegenhanger.' },
+          { image: 'images/3d-fabricatie.svg', kicker: '02 / Vorm', title: 'Een nieuw signaal', text: 'Digitale vormen maken het materiaal zichtbaar.' }
+        ]
+      },
+      {
+        title: 'Beeld & materiaal',
+        category: 'Kunst × Textiel',
+        image: 'images/beeld-materiaal.svg',
+        alt: 'Project Beeld en materiaal',
+        slides: [
+          { image: 'images/beeld-materiaal.svg', kicker: '01 / Beeld', title: 'Een beeld wordt stof', text: 'Een visueel fragment krijgt een textieloppervlak.' },
+          { image: 'images/textiel.svg', kicker: '02 / Materiaal', title: 'Van beeld naar stof', text: 'Patroon en handwerk geven het beeld een nieuwe laag.' }
+        ]
+      },
+      {
+        title: 'Digitale erfenis',
+        category: '3D × Kunst',
+        image: 'images/digitale-erfenis.svg',
+        alt: 'Project Digitale erfenis',
+        slides: [
+          { image: 'images/digitale-erfenis.svg', kicker: '01 / Erfgoed', title: 'Een digitaal fragment', text: 'Een historisch beeld krijgt een nieuwe digitale vorm.' },
+          { image: 'images/kunstgeschiedenis.svg', kicker: '02 / Context', title: 'Verhaal blijft', text: 'De context van het origineel blijft zichtbaar.' }
+        ]
+      },
+      {
+        title: 'Leeslandschap',
+        category: 'Lezen × 3D',
+        image: 'images/leeslandschap.svg',
+        alt: 'Project Leeslandschap',
+        slides: [
+          { image: 'images/leeslandschap.svg', kicker: '01 / Lees', title: 'Een landschap van woorden', text: 'Teksten worden een ruimte om in te bewegen.' },
+          { image: 'images/lezen.svg', kicker: '02 / Verdieping', title: 'Bladzijden als vorm', text: 'De opbouw van een boek wordt een digitaal object.' }
+        ]
+      },
+      {
+        title: 'Tweede laag',
+        category: 'Textiel × Lezen',
+        image: 'images/tweede-laag.svg',
+        alt: 'Project Tweede laag',
+        slides: [
+          { image: 'images/tweede-laag.svg', kicker: '01 / Laag', title: 'Een verhaal in lagen', text: 'Tekst en materiaal krijgen elk een eigen laag.' },
+          { image: 'images/textiel.svg', kicker: '02 / Handwerk', title: 'Lagen van garen', text: 'Handwerk maakt de verbanden tastbaar.' }
+        ]
+      },
+      {
+        title: 'Open vorm',
+        category: 'Alle passies',
+        image: 'images/open-vorm.svg',
+        alt: 'Project Open vorm',
+        slides: [
+          { image: 'images/open-vorm.svg', kicker: '01 / Vorm', title: 'Een open begin', text: 'Een vorm blijft open voor nieuwe materiaalkeuzes.' },
+          { image: 'images/open-atelier.svg', kicker: '02 / Atelier', title: 'Verder experiment', text: 'Het project blijft een uitnodiging om te blijven zoeken.' }
+        ]
+      }
+    ];
+
+    // Willekeurige posities en beweging bij het laden.
+    const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+    function createLayout() {
+      return {
+        x: randomBetween(10, 90),
+        y: randomBetween(15, 85),
+        ax: randomBetween(5, 16),
+        ay: randomBetween(5, 16),
+        phase: randomBetween(0, Math.PI * 2),
+        noisePhase: randomBetween(0, Math.PI * 2),
+        speed: randomBetween(.65, 1.45),
+        r: randomBetween(-14, 14),
+        w: Math.round(randomBetween(150, 260)),
+        h: Math.round(randomBetween(190, 340)),
+        scale: randomBetween(.72, 1.05),
+        scaleAmp: randomBetween(.12, .32),
+        opacity: randomBetween(.65, 1),
+        opacityAmp: randomBetween(.2, .4),
+        z: Math.floor(randomBetween(0, 7)),
+        zAmp: randomBetween(2, 5)
+      };
+    }
+
+    const layouts = projects.map(() => createLayout());
+
+    const collage = document.getElementById('collage');
+    const collageItemsContainer = document.getElementById('collage-items');
+    const dialog = document.getElementById('project-dialog');
+    const dialogLabel = document.getElementById('dialog-label');
+    const slideImage = document.getElementById('slide-image');
+    const slideKicker = document.getElementById('slide-kicker');
+    const slideTitle = document.getElementById('slide-title');
+    const slideText = document.getElementById('slide-text');
+    const slideCount = document.getElementById('slide-count');
+    const previousButton = document.getElementById('previous-slide');
+    const nextButton = document.getElementById('next-slide');
+    const collageItems = [];
+    let activeProject = 0;
+    let activeSlide = 0;
+    let ticking = false;
+
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+    function extendScroll() {
+      if (collage.getBoundingClientRect().bottom < window.innerHeight * 5) {
+        collage.style.height = `${collage.offsetHeight + window.innerHeight * 2}px`;
+      }
+    }
+
+    function updateCollage() {
+      extendScroll();
+      const viewport = window.innerHeight;
+      const scrolled = Math.max(0, window.scrollY - collage.offsetTop);
+      const phase = (scrolled / (viewport * 1.25)) * Math.PI * 2;
+      const mobile = window.innerWidth < 700;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const motion = reduceMotion ? 0 : mobile ? .5 : 1;
+
+      collageItems.forEach((item, index) => {
+        const layout = { ...layouts[index % layouts.length], ...(projects[index].layout || {}) };
+        const wave = Math.sin(phase * layout.speed + layout.phase) * motion;
+        const counter = Math.cos(phase * (1.15 + layout.speed * .25) + layout.noisePhase) * motion;
+        const noise = Math.sin(phase * .47 + layout.noisePhase) * Math.cos(phase * .31 + layout.phase) * motion;
+        const edgeX = mobile ? 18 : 5;
+        const edgeY = mobile ? 17 : 6;
+        const x = clamp(layout.x + layout.ax * wave + layout.ax * .35 * noise, edgeX, 100 - edgeX);
+        const y = clamp(layout.y + layout.ay * counter + layout.ay * .3 * noise, edgeY, 100 - edgeY);
+        const scale = layout.scale + layout.scaleAmp * counter + noise * .06;
+        const opacity = clamp(layout.opacity + layout.opacityAmp * wave + noise * .08, .15, 1);
+        const angle = layout.r + wave * 7 + noise * 5;
+        const z = Math.max(0, Math.round(layout.z + layout.zAmp * counter + noise * 2));
+        item.style.left = `${x}%`;
+        item.style.top = `${y}%`;
+        item.style.transform = `translate(-50%, -50%) rotate(${angle}deg) scale(${scale})`;
+        item.style.opacity = opacity.toFixed(2);
+        item.style.zIndex = z;
+      });
+
+      ticking = false;
+    }
+
+    function requestUpdate() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(updateCollage);
+    }
+
+    function renderSlide() {
+      const project = projects[activeProject];
+      const slide = project.slides[activeSlide];
+      dialogLabel.textContent = `${String(activeProject + 1).padStart(2, '0')} / ${project.category}`;
+      slideImage.src = slide.image;
+      slideImage.alt = slide.alt || project.alt;
+      slideKicker.textContent = slide.kicker;
+      slideTitle.textContent = slide.title;
+      slideText.textContent = slide.text;
+      slideCount.textContent = `${activeSlide + 1} / ${project.slides.length}`;
+      previousButton.disabled = activeSlide === 0;
+      nextButton.disabled = activeSlide === project.slides.length - 1;
+    }
+
+    function openProject(index) {
+      activeProject = index;
+      activeSlide = 0;
+      renderSlide();
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+
+    function showPrevious() {
+      if (activeSlide > 0) {
+        activeSlide -= 1;
+        renderSlide();
+      }
+    }
+
+    function showNext() {
+      if (activeSlide < projects[activeProject].slides.length - 1) {
+        activeSlide += 1;
+        renderSlide();
+      }
+    }
+
+    projects.forEach((project, index) => {
+      const layout = { ...layouts[index % layouts.length], ...(project.layout || {}) };
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'collage-item';
+      item.style.setProperty('--w', `${layout.w}px`);
+      item.style.setProperty('--h', `${layout.h}px`);
+      item.setAttribute('aria-label', `Open project ${project.title}`);
+      const image = document.createElement('img');
+      image.src = project.image;
+      image.alt = project.alt;
+      image.draggable = false;
+      const caption = document.createElement('span');
+      caption.className = 'collage-caption';
+      caption.textContent = `${String(index + 1).padStart(2, '0')} / ${project.title}`;
+      item.append(image, caption);
+      item.addEventListener('click', () => openProject(index));
+      collageItemsContainer.appendChild(item);
+      collageItems.push(item);
+    });
+
+    document.getElementById('close-dialog').addEventListener('click', () => dialog.close());
+    previousButton.addEventListener('click', showPrevious);
+    nextButton.addEventListener('click', showNext);
+    document.addEventListener('keydown', event => {
+      if (!dialog.open) return;
+      if (event.key === 'ArrowLeft') showPrevious();
+      if (event.key === 'ArrowRight') showNext();
+    });
+
+    let touchStart = null;
+    dialog.addEventListener('touchstart', event => {
+      touchStart = { x: event.changedTouches[0].clientX, y: event.changedTouches[0].clientY };
+    }, { passive: true });
+    dialog.addEventListener('touchend', event => {
+      if (!touchStart) return;
+      const dx = event.changedTouches[0].clientX - touchStart.x;
+      const dy = event.changedTouches[0].clientY - touchStart.y;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) showNext();
+        else showPrevious();
+      }
+      touchStart = null;
+    }, { passive: true });
+
+    window.addEventListener('scroll', requestUpdate, { passive: true });
+    window.addEventListener('resize', requestUpdate);
+    updateCollage();
+  </script>
+</body>
+</html>
