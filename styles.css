@@ -129,11 +129,11 @@
     .close-button, .carousel-controls button {
       padding: 12px 0;
       border: 0;
-      border-bottom: 1px solid var(--ink);
+      border-bottom: 0;
       background: transparent;
-      color: var(--ink);
+      color: red;
       font-family: "Courier New", monospace;
-      font-size: 10px;
+      font-size: 12px;
       text-transform: uppercase;
       cursor: pointer;
     }
