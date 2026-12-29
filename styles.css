@@ -127,7 +127,7 @@
       text-transform: uppercase;
     }
     .close-button, .carousel-controls button {
-      padding: 6px 0;
+      padding: 12px 0;
       border: 0;
       border-bottom: 1px solid var(--ink);
       background: transparent;
