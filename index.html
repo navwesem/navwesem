@@ -50,12 +50,23 @@
     // Projecten aanpassen: vervang de beelden en teksten in deze lijst.
     const projects = [
       {
-        title: 'Branding',
-        category: 'visual design',
+        title: 'Lingerie moodboard',
+        category: 'Textiel × Beeld',
         image: 'images/lingerie_moodboard.jpg',
-        alt: 'moodboard for JIKI branding',
+        alt: 'Lingerie moodboard',
+        fit: 'contain',
         slides: [
-          { image: 'images/lingerie_moodboard.jpg', kicker: '01 / Beeld', title: 'Uitgangspunt', text: 'Een kunsthistorisch fragment als vertrekpunt.' },
+          { image: 'images/lingerie_moodboard.jpg', kicker: '01 / Moodboard', title: 'Beeld als vertrekpunt', text: 'Een moodboard als basis voor het project.' },
+          { image: 'images/IMG_0455.jpg', kicker: '02 / Detail', title: 'Detail als tweede laag', text: 'Een close-up geeft het project een andere blik.', alt: 'Detail van het lingerie-moodboard' }
+        ]
+      },
+      {
+        title: 'Erfgoed in laagjes',
+        category: 'Kunstgeschiedenis × 3D',
+        image: 'images/kunstgeschiedenis.svg',
+        alt: 'Project Erfgoed in laagjes',
+        slides: [
+          { image: 'images/kunstgeschiedenis.svg', kicker: '01 / Beeld', title: 'Uitgangspunt', text: 'Een kunsthistorisch fragment als vertrekpunt.' },
           { image: 'images/3d-fabricatie.svg', kicker: '02 / Vorm', title: 'Van beeld naar object', text: 'Digitale simulatie en fabricatie maken het werk tastbaar.' }
         ]
       },
@@ -231,17 +242,22 @@
       const motion = reduceMotion ? 0 : mobile ? .5 : 1;
 
       collageItems.forEach((item, index) => {
+        const isContain = item.classList.contains('contain');
         const layout = { ...layouts[index % layouts.length], ...(projects[index].layout || {}) };
         const wave = Math.sin(phase * layout.speed + layout.phase) * motion;
         const counter = Math.cos(phase * (1.15 + layout.speed * .25) + layout.noisePhase) * motion;
         const noise = Math.sin(phase * .47 + layout.noisePhase) * Math.cos(phase * .31 + layout.phase) * motion;
-        const edgeX = mobile ? 18 : 5;
-        const edgeY = mobile ? 17 : 6;
+        const edgeX = isContain
+          ? Math.min(45, (item.offsetWidth / window.innerWidth) * 50 + 2)
+          : mobile ? 18 : 5;
+        const edgeY = isContain
+          ? Math.min(45, (item.offsetHeight / viewport) * 50 + 10)
+          : mobile ? 17 : 6;
         const x = clamp(layout.x + layout.ax * wave + layout.ax * .35 * noise, edgeX, 100 - edgeX);
         const y = clamp(layout.y + layout.ay * counter + layout.ay * .3 * noise, edgeY, 100 - edgeY);
-        const scale = layout.scale + layout.scaleAmp * counter + noise * .06;
+        const scale = isContain ? 1 : layout.scale + layout.scaleAmp * counter + noise * .06;
         const opacity = clamp(layout.opacity + layout.opacityAmp * wave + noise * .08, .15, 1);
-        const angle = layout.r + wave * 7 + noise * 5;
+        const angle = isContain ? 0 : layout.r + wave * 7 + noise * 5;
         const z = Math.max(0, Math.round(layout.z + layout.zAmp * counter + noise * 2));
         item.style.left = `${x}%`;
         item.style.top = `${y}%`;
@@ -265,6 +281,7 @@
       dialogLabel.textContent = `${String(activeProject + 1).padStart(2, '0')} / ${project.category}`;
       slideImage.src = slide.image;
       slideImage.alt = slide.alt || project.alt;
+      slideImage.style.objectFit = project.fit === 'contain' ? 'contain' : 'cover';
       slideKicker.textContent = slide.kicker;
       slideTitle.textContent = slide.title;
       slideText.textContent = slide.text;
@@ -300,6 +317,7 @@
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'collage-item';
+      if (project.fit === 'contain') item.classList.add('contain');
       item.style.setProperty('--w', `${layout.w}px`);
       item.style.setProperty('--h', `${layout.h}px`);
       item.setAttribute('aria-label', `Open project ${project.title}`);
@@ -307,6 +325,7 @@
       image.src = project.image;
       image.alt = project.alt;
       image.draggable = false;
+      image.addEventListener('load', requestUpdate);
       const caption = document.createElement('span');
       caption.className = 'collage-caption';
       caption.textContent = `${String(index + 1).padStart(2, '0')} / ${project.title}`;
