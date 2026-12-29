@@ -28,7 +28,7 @@
     <div class="dialog-shell">
       <div class="dialog-bar">
         <span id="dialog-label">Project</span>
-        <button class="close-button" id="close-dialog" type="button" aria-label="close">×</button>
+        <button class="close-button" id="close-dialog" type="button" aria-label="Sluiten">Sluiten ×</button>
       </div>
       <div class="slide">
         <div class="slide-image"><img id="slide-image" src="" alt=""></div>
@@ -50,7 +50,7 @@
     // Projecten aanpassen: vervang de beelden en teksten in deze lijst.
     const projects = [
       {
-        title: 'JIKI Lingerie branding',
+        title: 'Lingerie moodboard',
         category: 'Textiel × Beeld',
         image: 'images/lingerie_moodboard.jpg',
         alt: 'Lingerie moodboard',
@@ -222,57 +222,112 @@
     const collageItems = [];
     let activeProject = 0;
     let activeSlide = 0;
-    let ticking = false;
-
-    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const motionStates = [];
 
     function extendScroll() {
       if (collage.getBoundingClientRect().bottom < window.innerHeight * 5) {
-        collage.style.height = `${collage.offsetHeight + window.innerHeight * 2}px`;
+        collage.style.height = String(collage.offsetHeight + window.innerHeight * 2) + 'px';
       }
+    }
+
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const lerp = (start, end, amount) => start + (end - start) * amount;
+
+    function hash(value) {
+      let x = Math.imul(value ^ 0x9e3779b9, 0x85ebca6b);
+      x ^= x >>> 13;
+      x = Math.imul(x, 0xc2b2ae35);
+      x ^= x >>> 16;
+      return (x >>> 0) / 4294967295;
+    }
+
+    function getRandomState(state, segment) {
+      const { item, layout } = state;
+      const viewport = window.innerHeight;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isContain = item.classList.contains('contain');
+
+      if (reduceMotion) {
+        return {
+          x: layout.x,
+          y: layout.y,
+          scale: isContain ? 1 : layout.scale,
+          angle: isContain ? 0 : layout.r,
+          opacity: layout.opacity,
+          z: layout.z
+        };
+      }
+
+      const random = (min, max, channel) => {
+        const value = hash(state.seed + segment * 977 + channel * 7919);
+        return min + value * (max - min);
+      };
+      const width = item.offsetWidth || 240;
+      const height = item.offsetHeight || 240;
+      const angle = isContain ? 0 : random(-18, 18, 1);
+      const radians = angle * Math.PI / 180;
+      const scaleCap = Math.min((window.innerWidth * .85) / width, (viewport * .78) / height);
+      const scale = isContain ? 1 : Math.min(random(.7, 1.25, 2), scaleCap);
+      const boundedWidth = width * scale * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+      const boundedHeight = height * scale * (Math.abs(Math.sin(radians)) + Math.abs(Math.cos(radians)));
+      const edgeX = Math.min(49, (boundedWidth / window.innerWidth) * 50 + 2);
+      const edgeY = Math.min(45, (boundedHeight / viewport) * 50 + 9);
+
+      return {
+        x: random(edgeX, 100 - edgeX, 3),
+        y: random(edgeY, 100 - edgeY, 4),
+        scale,
+        angle,
+        opacity: random(.35, 1, 5),
+        z: Math.floor(random(0, 20, 6))
+      };
+    }
+
+    function applyMotion(state, values) {
+      const { item } = state;
+      item.style.left = values.x + '%';
+      item.style.top = values.y + '%';
+      item.style.transform = 'translate(-50%, -50%) rotate(' + values.angle + 'deg) scale(' + values.scale + ')';
+      item.style.opacity = values.opacity.toFixed(2);
+      item.style.zIndex = Math.round(values.z);
     }
 
     function updateCollage() {
       extendScroll();
-      const viewport = window.innerHeight;
-      const scrolled = Math.max(0, window.scrollY - collage.offsetTop);
-      const phase = (scrolled / (viewport * 1.25)) * Math.PI * 2;
-      const mobile = window.innerWidth < 700;
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const motion = reduceMotion ? 0 : mobile ? .5 : 1;
+      const scroll = Math.max(0, window.scrollY - collage.offsetTop);
+      const segmentSize = Math.max(350, window.innerHeight * .65);
+      const segment = Math.floor(scroll / segmentSize);
+      const progress = (scroll % segmentSize) / segmentSize;
 
-      collageItems.forEach((item, index) => {
-        const isContain = item.classList.contains('contain');
-        const layout = { ...layouts[index % layouts.length], ...(projects[index].layout || {}) };
-        const wave = Math.sin(phase * layout.speed + layout.phase) * motion;
-        const counter = Math.cos(phase * (1.15 + layout.speed * .25) + layout.noisePhase) * motion;
-        const noise = Math.sin(phase * .47 + layout.noisePhase) * Math.cos(phase * .31 + layout.phase) * motion;
-        const edgeX = isContain
-          ? Math.min(45, (item.offsetWidth / window.innerWidth) * 50 + 2)
-          : mobile ? 18 : 5;
-        const edgeY = isContain
-          ? Math.min(45, (item.offsetHeight / viewport) * 50 + 10)
-          : mobile ? 17 : 6;
-        const x = clamp(layout.x + layout.ax * wave + layout.ax * .35 * noise, edgeX, 100 - edgeX);
-        const y = clamp(layout.y + layout.ay * counter + layout.ay * .3 * noise, edgeY, 100 - edgeY);
-        const scale = isContain ? 1 : layout.scale + layout.scaleAmp * counter + noise * .06;
-        const opacity = clamp(layout.opacity + layout.opacityAmp * wave + noise * .08, .15, 1);
-        const angle = isContain ? 0 : layout.r + wave * 7 + noise * 5;
-        const z = Math.max(0, Math.round(layout.z + layout.zAmp * counter + noise * 2));
-        item.style.left = `${x}%`;
-        item.style.top = `${y}%`;
-        item.style.transform = `translate(-50%, -50%) rotate(${angle}deg) scale(${scale})`;
-        item.style.opacity = opacity.toFixed(2);
-        item.style.zIndex = z;
+      motionStates.forEach(state => {
+        const from = getRandomState(state, segment);
+        const to = getRandomState(state, segment + 1);
+        applyMotion(state, {
+          x: lerp(from.x, to.x, progress),
+          y: lerp(from.y, to.y, progress),
+          scale: lerp(from.scale, to.scale, progress),
+          angle: lerp(from.angle, to.angle, progress),
+          opacity: lerp(from.opacity, to.opacity, progress),
+          z: lerp(from.z, to.z, progress)
+        });
       });
+    }
 
-      ticking = false;
+    function initRandomMotion() {
+      collageItems.forEach((item, index) => {
+        const layout = { ...layouts[index % layouts.length], ...(projects[index].layout || {}) };
+        motionStates.push({
+          item,
+          index,
+          layout,
+          seed: Math.floor(Math.random() * 1000000) + index * 10000
+        });
+      });
+      updateCollage();
     }
 
     function requestUpdate() {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(updateCollage);
+      updateCollage();
     }
 
     function renderSlide() {
@@ -361,7 +416,7 @@
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
     window.addEventListener('resize', requestUpdate);
-    updateCollage();
+    initRandomMotion();
   </script>
 </body>
 </html>

@@ -190,6 +190,6 @@
       .carousel-controls button { font-size: 9px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .collage-item { will-change: auto; }
+      .collage-item { will-change: auto; transition: none; }
       .collage-caption { transition: none; }
     }
