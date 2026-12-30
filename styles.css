@@ -39,16 +39,15 @@
       padding: 0 30px;
       display: flex;
       align-items: center;
-      border-bottom: 1px solid var(--line);
-      background: rgba(255, 255, 255, .94);
+      border-bottom: 0;
+      background: transparent;
+      pointer-events: none;
     }
-    .brand { display: inline-flex; align-items: center; gap: 12px; }
-    .brand img { width: 46px; height: 46px; object-fit: contain; mix-blend-mode: multiply; }
-    .brand span {
-      font-family: "Courier New", monospace;
-      font-size: 10px;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
     }
 
     /* Oneindig scrollen: de hoogte wordt tijdens het scrollen verlengd. */
